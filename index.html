@@ -204,6 +204,7 @@
     let fixedD = { x: 450, y: 250 };
     let dragTarget = null;
     let lastFrame = null;
+    let animDir = 1;
 
     function resetState() {
       mode = "fourbar";
@@ -271,6 +272,31 @@
       const rockerAngle = deg(Math.atan2(D.y - C.y, C.x - D.x));
       const transmissionAngle = Math.abs(deg(Math.acos(clamp(((B.x-C.x)*(D.x-C.x)+(B.y-C.y)*(D.y-C.y))/(coupler*rocker), -1, 1))));
       return { valid: true, A, B, C, D, P, rockerAngle, transmissionAngle };
+    }
+
+    function isValidFourbarAngle(thetaDeg) {
+      return fourbarState(thetaDeg).valid;
+    }
+
+    function nearestValidFourbarAngle(thetaDeg) {
+      const start = ((thetaDeg % 360) + 360) % 360;
+      if (isValidFourbarAngle(start)) return start;
+      for (let d = 1; d <= 180; d++) {
+        const a1 = (start + d) % 360;
+        const a2 = (start - d + 360) % 360;
+        if (isValidFourbarAngle(a1)) return a1;
+        if (isValidFourbarAngle(a2)) return a2;
+      }
+      return start;
+    }
+
+    function setAngleSafely(nextAngle) {
+      const clean = ((nextAngle % 360) + 360) % 360;
+      if (mode !== "fourbar") {
+        angle = clean;
+        return;
+      }
+      angle = isValidFourbarAngle(clean) ? clean : nearestValidFourbarAngle(clean);
     }
 
     function sliderState(thetaDeg) {
@@ -391,8 +417,8 @@
       if (mode === "fourbar") {
         const s = fourbarState(angle);
         status.innerHTML = s.valid
-          ? `<strong>${grashofText()}</strong>Transmission angle: ${s.transmissionAngle.toFixed(1)}°<br>Rocker angle: ${s.rockerAngle.toFixed(1)}°`
-          : `<strong style="color:var(--bad)">Invalid linkage position</strong>Try changing a link length or crank angle.`;
+          ? `<strong>${grashofText()}</strong>Transmission angle: ${s.transmissionAngle.toFixed(1)}°<br>Rocker angle: ${s.rockerAngle.toFixed(1)}°<br><span class="small">Invalid crank positions are automatically avoided.</span>`
+          : `<strong style="color:var(--bad)">No valid assembly</strong>Try increasing the coupler or rocker length.`;
         document.getElementById("mechanismHelp").textContent = "Four-bar linkage: drag fixed pivots A and D, drag the coupler point, or adjust link lengths below.";
         document.getElementById("graphHelp").textContent = "Four-bar: rocker angle versus crank angle.";
       } else {
@@ -437,6 +463,7 @@
       document.getElementById("sliderCrank").value = sliderCrank;
       document.getElementById("rod").value = rod;
       document.getElementById("offset").value = offset;
+      if (mode === "fourbar") angle = nearestValidFourbarAngle(angle);
       document.getElementById("angle").value = angle;
       document.getElementById("speed").value = speed;
       document.getElementById("groundValue").textContent = ground;
@@ -518,19 +545,19 @@
     }
 
     function bind(id, fn) { document.getElementById(id).oninput = e => { fn(Number(e.target.value)); trace = []; render(); }; }
-    bind("ground", v => { ground = v; fixedD = { x: fixedA.x + ground, y: fixedA.y }; });
-    bind("crank", v => crank = v);
-    bind("coupler", v => coupler = v);
-    bind("rocker", v => rocker = v);
+    bind("ground", v => { ground = v; fixedD = { x: fixedA.x + ground, y: fixedA.y }; if (mode === "fourbar") setAngleSafely(angle); });
+    bind("crank", v => { crank = v; if (mode === "fourbar") setAngleSafely(angle); });
+    bind("coupler", v => { coupler = v; if (mode === "fourbar") setAngleSafely(angle); });
+    bind("rocker", v => { rocker = v; if (mode === "fourbar") setAngleSafely(angle); });
     bind("couplerT", v => couplerT = v);
     bind("couplerOffset", v => couplerOffset = v);
     bind("sliderCrank", v => sliderCrank = v);
     bind("rod", v => rod = v);
     bind("offset", v => offset = v);
-    bind("angle", v => { angle = v; addTracePoint(); });
+    bind("angle", v => { setAngleSafely(v); addTracePoint(); });
     bind("speed", v => speed = v);
 
-    document.querySelectorAll(".mode").forEach(b => b.onclick = () => { mode = b.dataset.mode; trace = []; render(); });
+    document.querySelectorAll(".mode").forEach(b => b.onclick = () => { mode = b.dataset.mode; if (mode === "fourbar") setAngleSafely(angle); trace = []; render(); });
     document.getElementById("play").onclick = () => { playing = !playing; lastFrame = null; render(); requestAnimationFrame(tick); };
     document.getElementById("traceToggle").onclick = () => { traceOn = !traceOn; render(); };
     document.getElementById("clearTrace").onclick = () => { trace = []; render(); };
@@ -544,7 +571,13 @@
       if (lastFrame === null) lastFrame = time;
       const dt = (time - lastFrame) / 1000;
       lastFrame = time;
-      angle = (angle + dt * speed * 60) % 360;
+      const proposed = (angle + animDir * dt * speed * 60 + 360) % 360;
+      if (mode === "fourbar" && !isValidFourbarAngle(proposed)) {
+        animDir *= -1;
+        setAngleSafely(angle + animDir * dt * speed * 60);
+      } else {
+        setAngleSafely(proposed);
+      }
       addTracePoint();
       render();
       requestAnimationFrame(tick);
