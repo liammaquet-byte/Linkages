@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Linkage Explorer</title>
+  <style>
+    :root {
+      --bg: #f4f4f5;
+      --card: #ffffff;
+      --ink: #18181b;
+      --muted: #5f6074;
+      --soft: #e9e9ee;
+      --line: #d4d4d8;
+      --accent: #2563eb;
+      --bad: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    main {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 18px;
+    }
+    .eyebrow {
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+    h1 {
+      margin: 6px 0 12px;
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+    }
+    h2 { margin: 0 0 12px; font-size: 1.45rem; }
+    h3 { margin: 0 0 8px; }
+    p { color: var(--muted); line-height: 1.5; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 22px;
+      margin-top: 20px;
+    }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 22px;
+      margin-top: 22px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 8px 26px rgba(0,0,0,0.055);
+    }
+    .button-row, .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin: 12px 0;
+    }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 15px;
+      background: var(--soft);
+      color: var(--ink);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.active { background: var(--ink); color: white; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      background: white;
+      border-radius: 18px;
+      touch-action: none;
+      user-select: none;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px 18px;
+      margin: 8px 0 18px;
+    }
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    input[type="range"] { width: 100%; }
+    .unit { color: var(--muted); font-weight: 600; margin-left: 4px; }
+    .note, .status {
+      margin-top: 12px;
+      background: var(--bg);
+      border-radius: 14px;
+      padding: 14px;
+      color: var(--ink);
+    }
+    .status strong { display: block; margin-bottom: 4px; }
+    .small { font-size: 0.9rem; }
+    @media (max-width: 900px) {
+      .grid, .bottom-grid, .controls { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">Design and Communication Graphics</div>
+      <h1>Interactive Linkage Explorer</h1>
+      <p>Explore how link lengths, fixed pivots, crank angle, and mechanism type affect motion. Drag the blue construction points, animate the mechanism, trace paths, and export the geometry as DXF.</p>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <h2>1. Mechanism view</h2>
+        <p id="mechanismHelp">Four-bar linkage: drag fixed pivots and the coupler point, or adjust link lengths below.</p>
+        <svg id="mechanism" viewBox="0 0 720 470"></svg>
+      </div>
+
+      <div class="card">
+        <h2>2. Controls</h2>
+        <div class="button-row">
+          <button class="mode active" data-mode="fourbar">Four-bar</button>
+          <button class="mode" data-mode="slider">Slider-crank</button>
+        </div>
+
+        <div class="controls" id="fourbarControls">
+          <label><div class="label-row"><span>Ground distance <span class="unit">(mm)</span></span><strong id="groundValue"></strong></div><input id="ground" type="range" min="80" max="320" step="1"></label>
+          <label><div class="label-row"><span>Crank length <span class="unit">(mm)</span></span><strong id="crankValue"></strong></div><input id="crank" type="range" min="30" max="180" step="1"></label>
+          <label><div class="label-row"><span>Coupler length <span class="unit">(mm)</span></span><strong id="couplerValue"></strong></div><input id="coupler" type="range" min="40" max="260" step="1"></label>
+          <label><div class="label-row"><span>Rocker length <span class="unit">(mm)</span></span><strong id="rockerValue"></strong></div><input id="rocker" type="range" min="40" max="240" step="1"></label>
+          <label><div class="label-row"><span>Coupler point along link</span><strong id="couplerTValue"></strong></div><input id="couplerT" type="range" min="0" max="1" step="0.01"></label>
+          <label><div class="label-row"><span>Coupler point offset <span class="unit">(mm)</span></span><strong id="couplerOffsetValue"></strong></div><input id="couplerOffset" type="range" min="-120" max="120" step="1"></label>
+        </div>
+
+        <div class="controls" id="sliderControls" style="display:none">
+          <label><div class="label-row"><span>Crank radius <span class="unit">(mm)</span></span><strong id="sliderCrankValue"></strong></div><input id="sliderCrank" type="range" min="20" max="150" step="1"></label>
+          <label><div class="label-row"><span>Connecting rod <span class="unit">(mm)</span></span><strong id="rodValue"></strong></div><input id="rod" type="range" min="70" max="320" step="1"></label>
+          <label><div class="label-row"><span>Slider-axis offset <span class="unit">(mm)</span></span><strong id="offsetValue"></strong></div><input id="offset" type="range" min="-90" max="90" step="1"></label>
+        </div>
+
+        <div class="controls">
+          <label><div class="label-row"><span>Input angle</span><strong id="angleValue"></strong></div><input id="angle" type="range" min="0" max="360" step="1"></label>
+          <label><div class="label-row"><span>Animation speed</span><strong id="speedValue"></strong></div><input id="speed" type="range" min="0.2" max="4" step="0.1"></label>
+        </div>
+
+        <div class="button-row">
+          <button id="play">Play</button>
+          <button id="traceToggle" class="active">Trace on</button>
+          <button id="clearTrace">Clear trace</button>
+          <button id="reset">Reset</button>
+          <button id="exportDxf">Export DXF</button>
+        </div>
+
+        <div class="status" id="statusBox"></div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="card">
+        <h2>3. Motion graph</h2>
+        <p class="small" id="graphHelp">Four-bar: rocker angle versus crank angle. Slider-crank: slider displacement versus crank angle.</p>
+        <svg id="graph" viewBox="0 0 640 260"></svg>
+      </div>
+      <div class="card">
+        <h2>Teaching notes</h2>
+        <div class="note" id="notes"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const rad = d => d * Math.PI / 180;
+    const deg = r => r * 180 / Math.PI;
+    const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const mechanismSvg = { w: 720, h: 470 };
+    const graphSvg = { w: 640, h: 260, pad: 42 };
+
+    let mode, angle, speed, playing, traceOn;
+    let ground, crank, coupler, rocker, couplerT, couplerOffset;
+    let sliderCrank, rod, offset;
+    let trace = [];
+    let fixedA = { x: 210, y: 250 };
+    let fixedD = { x: 450, y: 250 };
+    let dragTarget = null;
+    let lastFrame = null;
+
+    function resetState() {
+      mode = "fourbar";
+      angle = 45;
+      speed = 1;
+      playing = false;
+      traceOn = true;
+      ground = 240;
+      crank = 80;
+      coupler = 170;
+      rocker = 140;
+      couplerT = 0.5;
+      couplerOffset = 45;
+      sliderCrank = 70;
+      rod = 210;
+      offset = 0;
+      fixedA = { x: 210, y: 250 };
+      fixedD = { x: fixedA.x + ground, y: fixedA.y };
+      trace = [];
+    }
+
+    function svgEl(name, attrs) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", name);
+      Object.entries(attrs || {}).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    }
+    function textEl(attrs, text) {
+      const el = svgEl("text", attrs);
+      el.textContent = text;
+      return el;
+    }
+    function line(parent, a, b, attrs) {
+      parent.appendChild(svgEl("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, ...attrs }));
+    }
+    function circle(parent, p, r, attrs) {
+      parent.appendChild(svgEl("circle", { cx: p.x, cy: p.y, r, ...attrs }));
+    }
+
+    function circleIntersection(c0, r0, c1, r1, preferUpper) {
+      const d = dist(c0, c1);
+      if (d > r0 + r1 || d < Math.abs(r0 - r1) || d === 0) return null;
+      const a = (r0*r0 - r1*r1 + d*d) / (2*d);
+      const h2 = r0*r0 - a*a;
+      if (h2 < 0) return null;
+      const h = Math.sqrt(h2);
+      const x2 = c0.x + a * (c1.x - c0.x) / d;
+      const y2 = c0.y + a * (c1.y - c0.y) / d;
+      const rx = -(c1.y - c0.y) * h / d;
+      const ry = (c1.x - c0.x) * h / d;
+      const p1 = { x: x2 + rx, y: y2 + ry };
+      const p2 = { x: x2 - rx, y: y2 - ry };
+      return preferUpper ? (p1.y < p2.y ? p1 : p2) : (p1.y > p2.y ? p1 : p2);
+    }
+
+    function fourbarState(thetaDeg) {
+      const A = fixedA;
+      const D = fixedD;
+      const B = { x: A.x + crank * Math.cos(rad(thetaDeg)), y: A.y - crank * Math.sin(rad(thetaDeg)) };
+      const C = circleIntersection(B, coupler, D, rocker, true);
+      if (!C) return { valid: false, A, B, C: null, D };
+      const ux = (C.x - B.x) / coupler;
+      const uy = (C.y - B.y) / coupler;
+      const normal = { x: -uy, y: ux };
+      const P = { x: B.x + ux * coupler * couplerT + normal.x * couplerOffset, y: B.y + uy * coupler * couplerT + normal.y * couplerOffset };
+      const rockerAngle = deg(Math.atan2(D.y - C.y, C.x - D.x));
+      const transmissionAngle = Math.abs(deg(Math.acos(clamp(((B.x-C.x)*(D.x-C.x)+(B.y-C.y)*(D.y-C.y))/(coupler*rocker), -1, 1))));
+      return { valid: true, A, B, C, D, P, rockerAngle, transmissionAngle };
+    }
+
+    function sliderState(thetaDeg) {
+      const O = { x: 210, y: 250 };
+      const B = { x: O.x + sliderCrank * Math.cos(rad(thetaDeg)), y: O.y - sliderCrank * Math.sin(rad(thetaDeg)) };
+      const axisY = O.y - offset;
+      const dy = axisY - B.y;
+      const inside = rod*rod - dy*dy;
+      if (inside < 0) return { valid: false, O, B, axisY };
+      const S = { x: B.x + Math.sqrt(inside), y: axisY };
+      const displacement = S.x - O.x;
+      return { valid: true, O, B, S, axisY, displacement };
+    }
+
+    function grashofText() {
+      const lengths = [ground, crank, coupler, rocker].sort((a,b) => a-b);
+      const [s, p, q, l] = lengths;
+      const isGrashof = s + l <= p + q;
+      if (!isGrashof) return "Non-Grashof: generally a double-rocker linkage.";
+      if (crank === s) return "Grashof: crank-rocker, because the input crank is the shortest link.";
+      if (ground === s) return "Grashof: double-crank/drag-link form, because ground is the shortest link.";
+      return "Grashof: one full-rotation link is possible depending on the inversion.";
+    }
+
+    function renderMechanism() {
+      const svg = document.getElementById("mechanism");
+      svg.innerHTML = "";
+      svg.appendChild(svgEl("rect", { x: 0, y: 0, width: mechanismSvg.w, height: mechanismSvg.h, rx: 18, fill: "white" }));
+      for (let x = 60; x <= 660; x += 60) svg.appendChild(svgEl("line", { x1: x, y1: 40, x2: x, y2: 430, stroke: "#f4f4f5" }));
+      for (let y = 70; y <= 410; y += 60) svg.appendChild(svgEl("line", { x1: 40, y1: y, x2: 680, y2: y, stroke: "#f4f4f5" }));
+
+      if (trace.length > 1) {
+        const path = trace.map((p, i) => (i === 0 ? "M" : "L") + p.x.toFixed(2) + "," + p.y.toFixed(2)).join(" ");
+        svg.appendChild(svgEl("path", { d: path, fill: "none", stroke: "#2563eb", "stroke-width": 2, opacity: 0.55 }));
+      }
+
+      if (mode === "fourbar") {
+        const s = fourbarState(angle);
+        line(svg, s.A, s.D, { stroke: "#71717a", "stroke-width": 7, "stroke-linecap": "round" });
+        line(svg, s.A, s.B, { stroke: "#18181b", "stroke-width": 8, "stroke-linecap": "round" });
+        if (s.valid) {
+          line(svg, s.B, s.C, { stroke: "#18181b", "stroke-width": 8, "stroke-linecap": "round" });
+          line(svg, s.D, s.C, { stroke: "#18181b", "stroke-width": 8, "stroke-linecap": "round" });
+          line(svg, s.B, s.P, { stroke: "#a1a1aa", "stroke-width": 2, "stroke-dasharray": "6 5" });
+          line(svg, s.C, s.P, { stroke: "#a1a1aa", "stroke-width": 2, "stroke-dasharray": "6 5" });
+          circle(svg, s.C, 9, { fill: "#18181b" });
+          circle(svg, s.P, 8, { fill: "#2563eb", stroke: "white", "stroke-width": 3 });
+          svg.appendChild(textEl({ x: s.P.x + 12, y: s.P.y - 12, "font-size": 13, fill: "#2563eb", "font-weight": 700 }, "coupler point"));
+        } else {
+          svg.appendChild(textEl({ x: 80, y: 80, "font-size": 16, fill: "#dc2626", "font-weight": 700 }, "Invalid position: these links cannot close at this angle."));
+        }
+        [ ["A", s.A], ["B", s.B], ["D", s.D] ].forEach(([label, p]) => {
+          circle(svg, p, label === "B" ? 8 : 10, { fill: label === "B" ? "#18181b" : "#2563eb", stroke: "white", "stroke-width": 3 });
+          svg.appendChild(textEl({ x: p.x + 12, y: p.y - 12, "font-size": 13, fill: "#52525b", "font-weight": 700 }, label));
+        });
+        addDrag(svg, s.A, "A");
+        addDrag(svg, s.D, "D");
+        if (s.valid) addDrag(svg, s.P, "P");
+      } else {
+        const s = sliderState(angle);
+        line(svg, { x: 80, y: s.axisY }, { x: 650, y: s.axisY }, { stroke: "#d4d4d8", "stroke-width": 5, "stroke-linecap": "round" });
+        line(svg, s.O, s.B, { stroke: "#18181b", "stroke-width": 8, "stroke-linecap": "round" });
+        if (s.valid) {
+          line(svg, s.B, s.S, { stroke: "#18181b", "stroke-width": 8, "stroke-linecap": "round" });
+          svg.appendChild(svgEl("rect", { x: s.S.x - 26, y: s.S.y - 18, width: 52, height: 36, rx: 8, fill: "#e9e9ee", stroke: "#18181b", "stroke-width": 3 }));
+          circle(svg, s.S, 6, { fill: "#2563eb" });
+        } else {
+          svg.appendChild(textEl({ x: 80, y: 80, "font-size": 16, fill: "#dc2626", "font-weight": 700 }, "Invalid: rod is too short for this offset."));
+        }
+        circle(svg, s.O, 10, { fill: "#2563eb", stroke: "white", "stroke-width": 3 });
+        circle(svg, s.B, 8, { fill: "#18181b", stroke: "white", "stroke-width": 3 });
+        svg.appendChild(textEl({ x: s.O.x + 12, y: s.O.y - 12, "font-size": 13, fill: "#52525b", "font-weight": 700 }, "O"));
+        addDrag(svg, s.O, "O");
+      }
+    }
+
+    function addDrag(svg, p, target) {
+      const hit = svgEl("circle", { cx: p.x, cy: p.y, r: 18, fill: "transparent", style: "cursor: grab" });
+      hit.addEventListener("pointerdown", e => { dragTarget = target; hit.setPointerCapture(e.pointerId); });
+      svg.appendChild(hit);
+    }
+
+    function renderGraph() {
+      const svg = document.getElementById("graph");
+      svg.innerHTML = "";
+      svg.appendChild(svgEl("rect", { width: graphSvg.w, height: graphSvg.h, rx: 18, fill: "white" }));
+      [0, 90, 180, 270, 360].forEach(t => {
+        const x = graphSvg.pad + t / 360 * (graphSvg.w - 2 * graphSvg.pad);
+        svg.appendChild(svgEl("line", { x1: x, y1: graphSvg.pad, x2: x, y2: graphSvg.h - graphSvg.pad, stroke: "#e4e4e7" }));
+        svg.appendChild(textEl({ x, y: graphSvg.h - 16, "text-anchor": "middle", "font-size": 12, fill: "#71717a" }, t + "°"));
+      });
+      const values = [];
+      for (let a = 0; a <= 360; a += 2) {
+        if (mode === "fourbar") {
+          const s = fourbarState(a);
+          if (s.valid) values.push({ angle: a, value: s.rockerAngle });
+        } else {
+          const s = sliderState(a);
+          if (s.valid) values.push({ angle: a, value: s.displacement });
+        }
+      }
+      if (values.length < 2) return;
+      const ys = values.map(v => v.value);
+      const minY = Math.min(...ys), maxY = Math.max(...ys);
+      const span = Math.max(1, maxY - minY);
+      const path = values.map((v, i) => {
+        const x = graphSvg.pad + v.angle / 360 * (graphSvg.w - 2 * graphSvg.pad);
+        const y = graphSvg.h - graphSvg.pad - (v.value - minY) / span * (graphSvg.h - 2 * graphSvg.pad);
+        return (i === 0 ? "M" : "L") + x.toFixed(2) + "," + y.toFixed(2);
+      }).join(" ");
+      svg.appendChild(svgEl("path", { d: path, fill: "none", stroke: "#18181b", "stroke-width": 4, "stroke-linecap": "round" }));
+      svg.appendChild(textEl({ x: 22, y: graphSvg.pad, "font-size": 12, fill: "#71717a" }, maxY.toFixed(1)));
+      svg.appendChild(textEl({ x: 22, y: graphSvg.h - graphSvg.pad, "font-size": 12, fill: "#71717a" }, minY.toFixed(1)));
+    }
+
+    function renderStatus() {
+      const status = document.getElementById("statusBox");
+      if (mode === "fourbar") {
+        const s = fourbarState(angle);
+        status.innerHTML = s.valid
+          ? `<strong>${grashofText()}</strong>Transmission angle: ${s.transmissionAngle.toFixed(1)}°<br>Rocker angle: ${s.rockerAngle.toFixed(1)}°`
+          : `<strong style="color:var(--bad)">Invalid linkage position</strong>Try changing a link length or crank angle.`;
+        document.getElementById("mechanismHelp").textContent = "Four-bar linkage: drag fixed pivots A and D, drag the coupler point, or adjust link lengths below.";
+        document.getElementById("graphHelp").textContent = "Four-bar: rocker angle versus crank angle.";
+      } else {
+        const s = sliderState(angle);
+        status.innerHTML = s.valid
+          ? `<strong>Slider-crank</strong>Slider displacement: ${s.displacement.toFixed(1)} mm<br>Crank angle: ${angle.toFixed(0)}°`
+          : `<strong style="color:var(--bad)">Invalid slider-crank</strong>The rod is too short for this offset.`;
+        document.getElementById("mechanismHelp").textContent = "Slider-crank: adjust crank radius, connecting rod length, and slider-axis offset.";
+        document.getElementById("graphHelp").textContent = "Slider-crank: slider displacement versus crank angle.";
+      }
+      document.getElementById("notes").innerHTML = mode === "fourbar"
+        ? `<strong>Four-bar linkage:</strong><br>The shortest link controls whether continuous rotation is possible. Use the coupler point to trace complex paths that can be used for motion generation.`
+        : `<strong>Slider-crank:</strong><br>Rotary motion is converted into reciprocating motion. A longer connecting rod makes the displacement curve closer to simple harmonic motion.`;
+    }
+
+    function addTracePoint() {
+      if (!traceOn) return;
+      let p = null;
+      if (mode === "fourbar") {
+        const s = fourbarState(angle);
+        if (s.valid) p = s.P;
+      } else {
+        const s = sliderState(angle);
+        if (s.valid) p = s.S;
+      }
+      if (p) {
+        trace.push({ x: p.x, y: p.y });
+        if (trace.length > 900) trace.shift();
+      }
+    }
+
+    function render() {
+      document.getElementById("fourbarControls").style.display = mode === "fourbar" ? "grid" : "none";
+      document.getElementById("sliderControls").style.display = mode === "slider" ? "grid" : "none";
+      document.querySelectorAll(".mode").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+      document.getElementById("ground").value = ground;
+      document.getElementById("crank").value = crank;
+      document.getElementById("coupler").value = coupler;
+      document.getElementById("rocker").value = rocker;
+      document.getElementById("couplerT").value = couplerT;
+      document.getElementById("couplerOffset").value = couplerOffset;
+      document.getElementById("sliderCrank").value = sliderCrank;
+      document.getElementById("rod").value = rod;
+      document.getElementById("offset").value = offset;
+      document.getElementById("angle").value = angle;
+      document.getElementById("speed").value = speed;
+      document.getElementById("groundValue").textContent = ground;
+      document.getElementById("crankValue").textContent = crank;
+      document.getElementById("couplerValue").textContent = coupler;
+      document.getElementById("rockerValue").textContent = rocker;
+      document.getElementById("couplerTValue").textContent = couplerT.toFixed(2);
+      document.getElementById("couplerOffsetValue").textContent = couplerOffset;
+      document.getElementById("sliderCrankValue").textContent = sliderCrank;
+      document.getElementById("rodValue").textContent = rod;
+      document.getElementById("offsetValue").textContent = offset;
+      document.getElementById("angleValue").textContent = Math.round(angle) + "°";
+      document.getElementById("speedValue").textContent = speed.toFixed(1) + "×";
+      document.getElementById("play").textContent = playing ? "Pause" : "Play";
+      document.getElementById("play").classList.toggle("active", playing);
+      document.getElementById("traceToggle").textContent = traceOn ? "Trace on" : "Trace off";
+      document.getElementById("traceToggle").classList.toggle("active", traceOn);
+      renderStatus();
+      renderMechanism();
+      renderGraph();
+    }
+
+    function pointerToSvg(e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      return { x: (e.clientX - rect.left) * mechanismSvg.w / rect.width, y: (e.clientY - rect.top) * mechanismSvg.h / rect.height };
+    }
+
+    function handleDrag(e) {
+      if (!dragTarget) return;
+      const p = pointerToSvg(e);
+      if (mode === "fourbar") {
+        if (dragTarget === "A") {
+          const dx = p.x - fixedA.x;
+          const dy = p.y - fixedA.y;
+          fixedA = p;
+          fixedD = { x: fixedD.x + dx, y: fixedD.y + dy };
+        }
+        if (dragTarget === "D") {
+          fixedD = p;
+          ground = Math.round(dist(fixedA, fixedD));
+        }
+        if (dragTarget === "P") {
+          const s = fourbarState(angle);
+          if (s.valid) {
+            const ux = (s.C.x - s.B.x) / coupler;
+            const uy = (s.C.y - s.B.y) / coupler;
+            const vx = p.x - s.B.x;
+            const vy = p.y - s.B.y;
+            couplerT = clamp((vx*ux + vy*uy) / coupler, 0, 1);
+            couplerOffset = clamp(vx*(-uy) + vy*ux, -120, 120);
+          }
+        }
+      } else if (dragTarget === "O") {
+        // Move the entire slider-crank view.
+      }
+      trace = [];
+      render();
+    }
+
+    function downloadDxf() {
+      let entities = [];
+      const polyline = (layer, pts) => ["0", "POLYLINE", "8", layer, "66", "1", "70", "0", ...pts.flatMap(p => ["0", "VERTEX", "8", layer, "10", p.x.toFixed(4), "20", (-p.y).toFixed(4), "30", "0"]), "0", "SEQEND"];
+      if (trace.length > 1) entities.push(...polyline("TRACE_PATH", trace));
+      if (mode === "fourbar") {
+        const s = fourbarState(angle);
+        entities.push(...polyline("LINKAGE_POSITION", [s.A, s.B, ...(s.valid ? [s.C, s.D, s.A] : [s.D, s.A]) ]));
+      } else {
+        const s = sliderState(angle);
+        entities.push(...polyline("LINKAGE_POSITION", s.valid ? [s.O, s.B, s.S] : [s.O, s.B]));
+      }
+      const dxf = ["0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1009", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES", ...entities, "0", "ENDSEC", "0", "EOF"].join("\n");
+      const blob = new Blob([dxf], { type: "application/dxf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = mode + "-linkage.dxf";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function bind(id, fn) { document.getElementById(id).oninput = e => { fn(Number(e.target.value)); trace = []; render(); }; }
+    bind("ground", v => { ground = v; fixedD = { x: fixedA.x + ground, y: fixedA.y }; });
+    bind("crank", v => crank = v);
+    bind("coupler", v => coupler = v);
+    bind("rocker", v => rocker = v);
+    bind("couplerT", v => couplerT = v);
+    bind("couplerOffset", v => couplerOffset = v);
+    bind("sliderCrank", v => sliderCrank = v);
+    bind("rod", v => rod = v);
+    bind("offset", v => offset = v);
+    bind("angle", v => { angle = v; addTracePoint(); });
+    bind("speed", v => speed = v);
+
+    document.querySelectorAll(".mode").forEach(b => b.onclick = () => { mode = b.dataset.mode; trace = []; render(); });
+    document.getElementById("play").onclick = () => { playing = !playing; lastFrame = null; render(); requestAnimationFrame(tick); };
+    document.getElementById("traceToggle").onclick = () => { traceOn = !traceOn; render(); };
+    document.getElementById("clearTrace").onclick = () => { trace = []; render(); };
+    document.getElementById("reset").onclick = () => { resetState(); render(); };
+    document.getElementById("exportDxf").onclick = downloadDxf;
+    document.getElementById("mechanism").addEventListener("pointermove", handleDrag);
+    window.addEventListener("pointerup", () => dragTarget = null);
+
+    function tick(time) {
+      if (!playing) return;
+      if (lastFrame === null) lastFrame = time;
+      const dt = (time - lastFrame) / 1000;
+      lastFrame = time;
+      angle = (angle + dt * speed * 60) % 360;
+      addTracePoint();
+      render();
+      requestAnimationFrame(tick);
+    }
+
+    resetState();
+    render();
+  </script>
+</body>
+</html>
