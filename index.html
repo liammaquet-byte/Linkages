@@ -177,8 +177,8 @@
 
     <section class="bottom-grid">
       <div class="card">
-        <h2>3. Motion graph</h2>
-        <p class="small" id="graphHelp">Four-bar: rocker angle versus crank angle. Slider-crank: slider displacement versus crank angle.</p>
+        <h2>3. Isolated locus</h2>
+        <p class="small" id="graphHelp">Four-bar: locus of the coupler point. Slider-crank: locus of the slider point.</p>
         <svg id="graph" viewBox="0 0 640 260"></svg>
       </div>
       <div class="card">
@@ -383,33 +383,60 @@
       const svg = document.getElementById("graph");
       svg.innerHTML = "";
       svg.appendChild(svgEl("rect", { width: graphSvg.w, height: graphSvg.h, rx: 18, fill: "white" }));
-      [0, 90, 180, 270, 360].forEach(t => {
-        const x = graphSvg.pad + t / 360 * (graphSvg.w - 2 * graphSvg.pad);
-        svg.appendChild(svgEl("line", { x1: x, y1: graphSvg.pad, x2: x, y2: graphSvg.h - graphSvg.pad, stroke: "#e4e4e7" }));
-        svg.appendChild(textEl({ x, y: graphSvg.h - 16, "text-anchor": "middle", "font-size": 12, fill: "#71717a" }, t + "°"));
-      });
-      const values = [];
+
+      const locus = [];
       for (let a = 0; a <= 360; a += 2) {
         if (mode === "fourbar") {
           const s = fourbarState(a);
-          if (s.valid) values.push({ angle: a, value: s.rockerAngle });
+          if (s.valid) locus.push({ x: s.P.x, y: s.P.y });
         } else {
           const s = sliderState(a);
-          if (s.valid) values.push({ angle: a, value: s.displacement });
+          if (s.valid) locus.push({ x: s.S.x, y: s.S.y });
         }
       }
-      if (values.length < 2) return;
-      const ys = values.map(v => v.value);
+
+      if (locus.length < 2) {
+        svg.appendChild(textEl({ x: 40, y: 60, "font-size": 14, fill: "#dc2626", "font-weight": 700 }, "No valid locus for the current dimensions."));
+        return;
+      }
+
+      const xs = locus.map(p => p.x);
+      const ys = locus.map(p => p.y);
+      const minX = Math.min(...xs), maxX = Math.max(...xs);
       const minY = Math.min(...ys), maxY = Math.max(...ys);
-      const span = Math.max(1, maxY - minY);
-      const path = values.map((v, i) => {
-        const x = graphSvg.pad + v.angle / 360 * (graphSvg.w - 2 * graphSvg.pad);
-        const y = graphSvg.h - graphSvg.pad - (v.value - minY) / span * (graphSvg.h - 2 * graphSvg.pad);
-        return (i === 0 ? "M" : "L") + x.toFixed(2) + "," + y.toFixed(2);
+      const spanX = Math.max(1, maxX - minX);
+      const spanY = Math.max(1, maxY - minY);
+      const scale = Math.min((graphSvg.w - 90) / spanX, (graphSvg.h - 75) / spanY);
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const map = p => ({
+        x: graphSvg.w / 2 + (p.x - cx) * scale,
+        y: graphSvg.h / 2 + (p.y - cy) * scale
+      });
+
+      for (let x = 70; x <= 570; x += 50) svg.appendChild(svgEl("line", { x1: x, y1: 40, x2: x, y2: 220, stroke: "#f4f4f5" }));
+      for (let y = 50; y <= 210; y += 40) svg.appendChild(svgEl("line", { x1: 50, y1: y, x2: 590, y2: y, stroke: "#f4f4f5" }));
+
+      const path = locus.map((p, i) => {
+        const q = map(p);
+        return (i === 0 ? "M" : "L") + q.x.toFixed(2) + "," + q.y.toFixed(2);
       }).join(" ");
-      svg.appendChild(svgEl("path", { d: path, fill: "none", stroke: "#18181b", "stroke-width": 4, "stroke-linecap": "round" }));
-      svg.appendChild(textEl({ x: 22, y: graphSvg.pad, "font-size": 12, fill: "#71717a" }, maxY.toFixed(1)));
-      svg.appendChild(textEl({ x: 22, y: graphSvg.h - graphSvg.pad, "font-size": 12, fill: "#71717a" }, minY.toFixed(1)));
+      svg.appendChild(svgEl("path", { d: path, fill: "none", stroke: "#18181b", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+
+      let current = null;
+      if (mode === "fourbar") {
+        const s = fourbarState(angle);
+        if (s.valid) current = s.P;
+      } else {
+        const s = sliderState(angle);
+        if (s.valid) current = s.S;
+      }
+      if (current) {
+        const q = map(current);
+        circle(svg, q, 8, { fill: "#2563eb", stroke: "white", "stroke-width": 3 });
+      }
+
+      svg.appendChild(textEl({ x: 24, y: 28, "font-size": 13, fill: "#52525b", "font-weight": 700 }, "Isolated locus view"));
     }
 
     function renderStatus() {
@@ -420,14 +447,14 @@
           ? `<strong>${grashofText()}</strong>Transmission angle: ${s.transmissionAngle.toFixed(1)}°<br>Rocker angle: ${s.rockerAngle.toFixed(1)}°<br><span class="small">Invalid crank positions are automatically avoided.</span>`
           : `<strong style="color:var(--bad)">No valid assembly</strong>Try increasing the coupler or rocker length.`;
         document.getElementById("mechanismHelp").textContent = "Four-bar linkage: drag fixed pivots A and D, drag the coupler point, or adjust link lengths below.";
-        document.getElementById("graphHelp").textContent = "Four-bar: rocker angle versus crank angle.";
+        document.getElementById("graphHelp").textContent = "Four-bar: isolated locus of the coupler point.";
       } else {
         const s = sliderState(angle);
         status.innerHTML = s.valid
           ? `<strong>Slider-crank</strong>Slider displacement: ${s.displacement.toFixed(1)} mm<br>Crank angle: ${angle.toFixed(0)}°`
           : `<strong style="color:var(--bad)">Invalid slider-crank</strong>The rod is too short for this offset.`;
         document.getElementById("mechanismHelp").textContent = "Slider-crank: adjust crank radius, connecting rod length, and slider-axis offset.";
-        document.getElementById("graphHelp").textContent = "Slider-crank: slider displacement versus crank angle.";
+        document.getElementById("graphHelp").textContent = "Slider-crank: isolated locus of the slider point.";
       }
       document.getElementById("notes").innerHTML = mode === "fourbar"
         ? `<strong>Four-bar linkage:</strong><br>The shortest link controls whether continuous rotation is possible. Use the coupler point to trace complex paths that can be used for motion generation.`
